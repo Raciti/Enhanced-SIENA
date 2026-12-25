@@ -1,0 +1,47 @@
+#!/usr/local/bin/python
+"""Container wrapper for FreeSurfer SynthStrip supporting threads and optional GPU locking."""
+
+from contextlib import nullcontext
+import fcntl
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+
+class _FileLock:
+    def __init__(self, path: Path) -> None:
+        self.path = path
+        self._fh = None
+
+    def __enter__(self):
+        self._fh = self.path.open("r")
+        fcntl.flock(self._fh.fileno(), fcntl.LOCK_EX)
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        if self._fh is not None:
+            try:
+                fcntl.flock(self._fh.fileno(), fcntl.LOCK_UN)
+            finally:
+                self._fh.close()
+                self._fh = None
+
+
+def main() -> int:
+    args = list(sys.argv[1:])
+    threads = os.environ.get("ENHANCED_SIENA_THREADS", "1")
+    if "-t" not in args and "--threads" not in args:
+        args.extend(["-t", str(threads)])
+
+    use_gpu = ("-g" in args or "--gpu" in args) and os.environ.get("ENHANCED_SIENA_GPU") == "1"
+    lock_env = os.environ.get("GPU_LOCK_FILE", "")
+    lock_path = Path(lock_env) if lock_env else None
+    ctx = _FileLock(lock_path) if (use_gpu and lock_path is not None and lock_path.exists()) else nullcontext()
+
+    with ctx:
+        return subprocess.call([sys.executable, "/freesurfer/mri_synthstrip", *args])
+
+
+if __name__ == "__main__":
+    sys.exit(main())

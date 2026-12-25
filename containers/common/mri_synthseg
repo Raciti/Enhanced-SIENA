@@ -1,0 +1,13 @@
+#!/bin/sh
+# Container wrapper for FreeSurfer mri_synthseg enforcing CPU mode unless ENHANCED_SIENA_GPU=1.
+has_cpu=0
+for arg in "$@"; do
+    if [ "$arg" = "--cpu" ]; then
+        has_cpu=1
+        break
+    fi
+done
+if [ "${ENHANCED_SIENA_GPU:-0}" != "1" ] && [ "$has_cpu" -eq 0 ]; then
+    set -- "$@" --cpu
+fi
+exec /usr/local/bin/python /freesurfer/bin/mri_synthseg.original "$@"

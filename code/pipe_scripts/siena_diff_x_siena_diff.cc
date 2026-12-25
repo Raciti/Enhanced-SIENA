@@ -12,6 +12,7 @@
 // {{{ includes and options
 
 
+#include <cstdlib>
 #include <iostream>
 #include <string>
 
@@ -73,27 +74,33 @@ int main(int argc,char *argv[])
 
   char cwd[PATH_MAX];
   std::string folderPath;
-  std::string synthseg_path; // Declare synthseg_path here.
+  std::string seg_script_path;
   std::string currentPath;
   if (getcwd(cwd, sizeof(cwd)) != nullptr) {
       currentPath = cwd;
+  } else {
+      std::cerr << "Error getting current working directory" << std::endl;
+      return 1;
+  }
+
+  const char* env_seg_script = getenv("ENHANCED_SIENA_SEG_SCRIPT");
+  const char* env_root = getenv("ENHANCED_SIENA_ROOT");
+  const char* env_python = getenv("ENHANCED_SIENA_PYTHON");
+  const char* env_threads = getenv("ENHANCED_SIENA_THREADS");
+  std::string python_bin = (env_python && env_python[0] != '\0') ? std::string(env_python) : "python3";
+
+  if (env_seg_script && env_seg_script[0] != '\0') {
+      seg_script_path = env_seg_script;
+  } else if (env_root && env_root[0] != '\0') {
+      seg_script_path = std::string(env_root) + "/code/pipe_scripts/synthseg.py";
+  } else {
       folderPath = getPathUntilSiena(currentPath);
       if (!folderPath.empty()) {
-        // std::cout << "Path until Siena: " << folderPath << std::endl;
-        synthseg_path = folderPath + "/code/pipe_scripts/synthseg.py"; //  Use folderPath
-        // std::cout << "SynthSeg Path: " << synthseg_path << std::endl;
+          seg_script_path = folderPath + "/code/pipe_scripts/synthseg.py";
       } else {
-          std::cout << "Siena directory not found in path: " << currentPath << std::endl;
-          //  Handle the case where Siena is not found.  Don't use folderPath here, it's empty
-          synthseg_path = currentPath + "/code/pipe_scripts/synthseg.py"; //  use currentPath instead
-          std::cout << "SynthSeg Path: " << synthseg_path << std::endl;
+          seg_script_path = currentPath + "/code/pipe_scripts/synthseg.py";
       }
-    } else {
-        std::cerr << "Error getting current working directory" << std::endl;
-        return 1;
-    }
-  // std::cout << "Folder path: " << folderPath << std::endl;
-  // std::cout << "Sinthseg path: " << synthseg_path << std::endl;
+  }
 
   char   thestring[10000], segoptions[10000], fsldir[10000];
   int    x_size, y_size, z_size, size, x, y, z, i, count,
@@ -271,26 +278,36 @@ int main(int argc,char *argv[])
     {
       if(debug)
       {  cout << "\n--- DEBUGGING VARIABLES ---" << endl;
-        cout << "synthseg_path: " << synthseg_path << endl;
+        cout << "seg_script_path: " << seg_script_path << endl;
+        cout << "python_bin: " << python_bin << endl;
         cout << "argv[1]: " << argv[1] << endl;
         cout << "argv[2]: " << argv[2] << endl;
         cout << "currentPath: " << currentPath << endl;
         cout << "use_gpu: " << use_gpu << endl;
         cout << "---------------------------\n" << endl;
       }
-      // std::cout << "Folder path: " << folderPath << std::endl;
-      // std::cout << "Sinthseg path: " << synthseg_path << std::endl;
       char segtype[100];
-      if (seg2) sprintf(segtype,"-n 2"); else segtype[0]=0;
+      if (seg2) sprintf(segtype,"--s 2"); else sprintf(segtype,"--s 3");
+      char threadopt[100];
+      if (env_threads && env_threads[0] != '\0') {
+        snprintf(threadopt, sizeof(threadopt), "--threads %s", env_threads);
+      } else {
+        threadopt[0] = '\0';
+      }
       cout << "saving image 1 to disk prior to segmentation" << endl;
       save_volume(in1,argv1+"_halfwayto_"+argv2+"_brain");
       in1.destroy();
-      // sprintf(thestring,"%s/bin/fast %s %s %s_halfwayto_%s_brain > %s_halfwayto_%s_brain.vol 2>&1",
-      //         fsldir,segtype,segoptions,argv[1],argv[2],argv[1],argv[2]);
-      sprintf(thestring,"python %s --input %s_halfwayto_%s_brain.nii.gz --output_path %s --gpu %d > %s_halfwayto_%s_brain.vol 2>&1",
-              synthseg_path.c_str(),argv[1],argv[2],currentPath.c_str(),use_gpu,argv[1],argv[2]);
+      snprintf(thestring, sizeof(thestring),
+              "\"%s\" \"%s\" --input %s_halfwayto_%s_brain.nii.gz --output_path \"%s\" %s %s --gpu %d > %s_halfwayto_%s_brain.vol 2>&1",
+              python_bin.c_str(), seg_script_path.c_str(), argv[1], argv[2], currentPath.c_str(),
+              segtype, threadopt, use_gpu, argv[1], argv[2]);
       cout << thestring << endl;
-      system(thestring);
+      int seg_rc = system(thestring);
+      if (seg_rc != 0)
+      {
+        cerr << "Error: tissue segmentation command failed with status " << seg_rc << endl;
+        return 1;
+      }
     }
   else
     {

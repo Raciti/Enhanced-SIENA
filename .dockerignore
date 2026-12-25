@@ -1,0 +1,15 @@
+# Keep Docker build contexts small and clean; retain pipe/, code/, containers/, and .cache/enhanced-siena-assets/.
+.git/
+.gitignore
+assets/
+data/
+results/
+tests/
+*.md
+*.pdf
+*.png
+*.jpg
+.DS_Store
+**/__pycache__/
+**/*.pyc
+code/pipe_scripts/siena_diff

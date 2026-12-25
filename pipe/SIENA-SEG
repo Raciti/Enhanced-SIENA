@@ -85,7 +85,7 @@ Usage: siena <input1> <input2> [options]
   -S "sienadiffopts"    : options to pass to siena_diff timepoint differencing (inside double-quotes), e.g. -S "-s -i 20"
   -V                    : run ventricle analysis (VIENA)
   -v <mask image>       : optional user-supplied ventricle mask (default is ${FSLDIR}/data/standard/MNI152_T1_2mm_VentricleMask)
-  -gpu                  : use GPU for skullstripping and segmentation (requires CUDA-compatible GPU, mri_synthstrip and mri_synthseg compiled with CUDA support)
+  -gpu                  : use GPU for SynthSeg v2 tissue segmentation (requires CUDA-compatible GPU)
 
 EOF
     exit 1
@@ -184,12 +184,15 @@ fi
 ${FSLDIR}/bin/imcp $Ao ${outdir}/A
 ${FSLDIR}/bin/imcp $Bo ${outdir}/B
 
-my_function() {
-    FOLDER=$(pwd)
-    FOLDER=$(dirname "${FOLDER}")
-    export FOLDER  # Make 'folder' available outside the function
-}
-my_function
+SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+FOLDER="${ENHANCED_SIENA_ROOT:-$(dirname "${SCRIPT_DIR}")}"
+PYTHON_BIN="${ENHANCED_SIENA_PYTHON:-python3}"
+SIENA_DIFF_BIN="${ENHANCED_SIENA_DIFF_BIN:-${FOLDER}/code/pipe_scripts/siena_diff}"
+export FOLDER
+export ENHANCED_SIENA_ROOT="${FOLDER}"
+export ENHANCED_SIENA_PYTHON="${PYTHON_BIN}"
+export ENHANCED_SIENA_DIFF_BIN="${SIENA_DIFF_BIN}"
+export ENHANCED_SIENA_SEG_SCRIPT="${FOLDER}/code/pipe_scripts/synthseg.py"
 
 cd $outdir
 A=A
@@ -285,25 +288,25 @@ echo "<hr><p><b>Field-of-view and standard space masking</b><br>Red shows the co
 
 echo ""                                                                        >> report.siena
 echo "----------  change analysis  ------------------------------------------" >> report.siena
-corr1=`${FOLDER}/code/pipe_scripts/siena_cal_sienadiff $A $B 1.002 $FOLDER $gpu $sdo $sdopts`
-corr2=`${FOLDER}/code/pipe_scripts/siena_cal_sienadiff $B $A 1.002 $FOLDER $gpu $sdo $sdopts`
+corr1=`"${FOLDER}/code/pipe_scripts/siena_cal_sienadiff" $A $B 1.002 "$FOLDER" $gpu $sdo $sdopts`
+corr2=`"${FOLDER}/code/pipe_scripts/siena_cal_sienadiff" $B $A 1.002 "$FOLDER" $gpu $sdo $sdopts`
 corr=`echo "10 k $corr1 $corr2 + 2.0 / p" | dc`
 echo "corr1=$corr1 corr2=$corr2 corr=$corr" >> report.siena
 
 echo "" >> report.siena
-${FOLDER}/code/pipe_scripts/siena_diff ${B} ${A} -c $corr $sdo $sdopts $gpu >> report.siena
+"${SIENA_DIFF_BIN}" ${B} ${A} -c $corr $gpu $sdo $sdopts >> report.siena
 pbvc_backward=`grep PBVC report.siena | tail -n 1 | awk '{print $2}' | sed 's/-/_/g'`
 ${FSLDIR}/bin/overlay 1 0 -c ${B}_halfwayto_${A} -a ${B}_halfwayto_${A}_brain_seg 1.1 3 ${B}_halfwayto_${A}_brain_seg_grot
 ${FSLDIR}/bin/slicer ${B}_halfwayto_${A}_brain_seg_grot -a ${B}_halfwayto_${A}_brain_seg.png
 ${FSLDIR}/bin/imrm ${B}_halfwayto_${A}_brain_seg_grot
 
 echo "" >> report.siena
-${FOLDER}/code/pipe_scripts/siena_diff ${A} ${B} -c $corr $sdo $sdopts $gpu >> report.siena
+"${SIENA_DIFF_BIN}" ${A} ${B} -c $corr $gpu $sdo $sdopts >> report.siena
 ${FSLDIR}/bin/overlay 1 0 -c ${A}_halfwayto_${B} -a ${A}_halfwayto_${B}_brain_seg 1.1 3 ${A}_halfwayto_${B}_brain_seg_grot
 ${FSLDIR}/bin/slicer ${A}_halfwayto_${B}_brain_seg_grot -a ${A}_halfwayto_${B}_brain_seg.png
 ${FSLDIR}/bin/imrm ${A}_halfwayto_${B}_brain_seg_grot
 pbvc_forward=`grep PBVC report.siena | tail -n 1 | awk '{print $2}' | sed 's/-/_/g'`
-echo "<hr><p><b>FAST tissue segmentation</b><br>These images show the tissue segmentation used to find the brain/non-brain boundary. The exact segmentation of grey matter vs. white matter is not important.<p>${Ao}<br><IMG BORDER=0 SRC=\"${A}_halfwayto_${B}_brain_seg.png\"><p>${Bo}<br><IMG BORDER=0 SRC=\"${B}_halfwayto_${A}_brain_seg.png\">" >> report.html
+echo "<hr><p><b>SynthSeg v2 tissue segmentation</b><br>These images show the tissue segmentation used to find the brain/non-brain boundary. The exact segmentation of grey matter vs. white matter is not important.<p>${Ao}<br><IMG BORDER=0 SRC=\"${A}_halfwayto_${B}_brain_seg.png\"><p>${Bo}<br><IMG BORDER=0 SRC=\"${B}_halfwayto_${A}_brain_seg.png\">" >> report.html
 
 echo "" >> report.siena
 pbvc_average=`echo "10 k $pbvc_forward $pbvc_backward - 2.0 / p" | dc`

@@ -1,0 +1,339 @@
+#!/bin/sh
+
+#   siena - Structural Image Evaluation, including Normalisation, of Atrophy
+#   Enhanced-SIENA Post-Paper Extension: SIENA-SS-SuperSynth (SynthStrip + SuperSynth)
+#
+#   NOTE: This pipeline variant was added AFTER the IEEE JBHI paper
+#   ("Revisiting SIENA: A Component-Wise Evaluation of Longitudinal Brain
+#   Atrophy Estimation") by replacing TensorFlow SynthSeg v2 with FreeSurfer's
+#   PyTorch SuperSynth (Iglesias et al., August 2025 checkpoint).
+#
+#   Based on FSL SIENA by Stephen Smith, FMRIB Image Analysis Group
+#   Copyright (C) 1999-2007 University of Oxford
+#   Distributed under the FSL non-commercial research licence.
+export LC_ALL=C
+
+Usage() {
+    cat <<EOF
+
+Usage: SIENA-SS-SUPERSYNTH <input1> <input2> [options]
+
+  Post-paper extension of Enhanced-SIENA combining SynthStrip brain extraction
+  with FreeSurfer SuperSynth tissue segmentation.
+
+  -o <output-dir>       : set output directory (default output is <input1>_to_<input2>_siena)
+  -d                    : debug (don't delete intermediate files)
+  -B "betopts"          : ignored by SynthStrip (kept for FSL SIENA CLI compatibility)
+  -2                    : two-class segmentation (don't segment grey and white matter separately)
+  -t2                   : T2-weighted input image (default T1-weighted)
+  -m                    : use standard-space masking as well as brain extraction
+  -t <t>                : ignore from t (mm) upwards in MNI152/Talairach space
+  -b <b>                : ignore from b (mm) downwards in MNI152/Talairach space (b should probably be negative)
+  -S "sienadiffopts"    : options to pass to siena_diff timepoint differencing (inside double-quotes), e.g. -S "-s -i 20"
+  -V                    : run ventricle analysis (VIENA)
+  -v <mask image>       : optional user-supplied ventricle mask (default is ${FSLDIR}/data/standard/MNI152_T1_2mm_VentricleMask)
+  -gpu                  : use CUDA GPU for SynthStrip and SuperSynth
+
+EOF
+    exit 1
+}
+
+[ "$2" = "" ] && Usage
+[ `${FSLDIR}/bin/imtest $1` = 0 ] && Usage
+[ `${FSLDIR}/bin/imtest $2` = 0 ] && Usage
+Ao=`${FSLDIR}/bin/remove_ext $1`
+Bo=`${FSLDIR}/bin/remove_ext $2`
+thecommand="siena-ss-supersynth $@"
+shift 2
+
+outdir=${Ao}_to_${Bo}_siena
+vienadir=${outdir}/viena
+debug=0
+betopts=""
+sdopts=""
+sdo="-m"
+dostd=0
+stdmask=0
+stdroi=""
+origin3=37 # `fslval ${FSLDIR}/data/standard/MNI152_T1_2mm origin3`
+pixdim3=2  # `fslval ${FSLDIR}/data/standard/MNI152_T1_2mm pixdim3`
+Vmask="${FSLDIR}/data/standard/MNI152_T1_2mm_VentricleMask"
+do_viena=no
+gpu=""
+
+while [ _$1 != _ ] ; do
+
+    if [ $1 = -d ] ; then
+        debug=1
+        ov=-ov
+        shift
+    elif [ $1 = -o ] ; then
+        outdir=$2
+	vienadir=${outdir}/viena
+        shift 2
+    elif [ $1 = -B ] ; then
+        betopts=$2
+        shift 2
+    elif [ $1 = -S ] ; then
+        sdopts=$2
+        shift 2
+    elif [ $1 = -2 ] ; then
+	sdo="$sdo -2"
+        shift
+    elif [ $1 = -t2 ] ; then
+	is_t2=" -s -t 2"
+        shift
+    elif [ $1 = -m ] ; then
+	stdmask=1
+	dostd=1
+        shift
+    elif [ $1 = -t ] ; then
+	dostd=1
+	stdt=`echo $2 | sed 's/-/_/g'`
+	stdt=`echo "10 k $stdt $pixdim3 / $origin3 + p" | dc`
+	stdroi="$stdroi -roi 0 1000000 0 1000000 0 $stdt 0 1"
+	shift 2
+    elif [ $1 = -b ] ; then
+	dostd=1
+	stdb=`echo $2 | sed 's/-/_/g'`
+	stdb=`echo "10 k $stdb $pixdim3 / $origin3 + p" | dc`
+	stdroi="$stdroi -roi 0 1000000 0 1000000 $stdb 1000000 0 1"
+	shift 2
+    elif [ $1 = -V ] ; then
+        do_viena=yes
+        shift
+    elif [ $1 = -v ] ; then
+        Vmask=$2
+        shift 2
+    elif [ $1 = -gpu ] ; then
+        gpu="-g"
+        shift
+    else
+	    Usage
+    fi
+
+done
+
+if [ $do_viena = yes ] ; then
+    if [ `${FSLDIR}/bin/imtest ${Vmask}` = 0 ] ; then
+	echo "ERROR:: cannot find image ${Vmask}"
+	Usage
+    fi
+fi
+
+sdo="${sdo}${is_t2}"
+
+mkdir -p $outdir
+if [ $do_viena = yes ] ; then
+  mkdir -p $vienadir
+fi
+${FSLDIR}/bin/imcp $Ao ${outdir}/A
+${FSLDIR}/bin/imcp $Bo ${outdir}/B
+
+SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+FOLDER="${ENHANCED_SIENA_ROOT:-$(dirname "${SCRIPT_DIR}")}"
+PYTHON_BIN="${ENHANCED_SIENA_PYTHON:-python3}"
+SIENA_DIFF_BIN="${ENHANCED_SIENA_DIFF_BIN:-${FOLDER}/code/pipe_scripts/siena_diff}"
+export FOLDER
+export ENHANCED_SIENA_ROOT="${FOLDER}"
+export ENHANCED_SIENA_PYTHON="${PYTHON_BIN}"
+export ENHANCED_SIENA_DIFF_BIN="${SIENA_DIFF_BIN}"
+export ENHANCED_SIENA_SEG_SCRIPT="${FOLDER}/code/pipe_scripts/supersynth.py"
+
+cd $outdir
+A=A
+B=B
+
+echo '<HTML><HEAD><link REL="stylesheet" TYPE="text/css" href="file:'${FSLDIR}'/doc/fsl.css"><TITLE>FSL</TITLE></HEAD><BODY><hr><TABLE BORDER=0 WIDTH="100%"><TR><TD ALIGN=CENTER><H1>SIENA Report</H1>'${thecommand}'<TD ALIGN=RIGHT><a href="'${FSLDIR}'/doc/index.html"><IMG BORDER=0 SRC="'${FSLDIR}'/doc//images/fsl-logo.jpg"></a></TR></TABLE>' > report.html
+
+echo "-----------------------------------------------------------------------" >  report.siena
+echo ""                                                                        >> report.siena
+echo " SIENA - Structural Image Evaluation, using Normalisation, of Atrophy"   >> report.siena
+echo " Enhanced-SIENA Post-Paper Extension: SIENA-SS-SuperSynth (SynthStrip + SuperSynth)" >> report.siena
+echo " running longitudinal atrophy measurement: siena version 2.6"            >> report.siena
+echo " siena-ss-supersynth $@"                                                 >> report.siena
+echo ""                                                                        >> report.siena
+
+echo "----------  extract brain  --------------------------------------------" >> report.siena
+
+${FREESURFER_HOME}/bin/mri_synthstrip -i A.nii.gz -o A_brain.nii.gz -m A_brain_mask.nii.gz $gpu >> report.siena
+${FREESURFER_HOME}/bin/mri_synthstrip -i B.nii.gz -o B_brain.nii.gz -m B_brain_mask.nii.gz $gpu >> report.siena
+
+"${PYTHON_BIN}" "${FOLDER}/code/pipe_scripts/findskull.py" --input_mri ${A}.nii.gz --input_mask ${A}_brain_mask.nii.gz --output_path ./
+"${PYTHON_BIN}" "${FOLDER}/code/pipe_scripts/findskull.py" --input_mri ${B}.nii.gz --input_mask ${B}_brain_mask.nii.gz --output_path ./
+
+${FSLDIR}/bin/fslmaths A_brain_skull.nii.gz -bin -mul 100 A_brain_skull.nii.gz
+${FSLDIR}/bin/fslmaths B_brain_skull.nii.gz -bin -mul 100 B_brain_skull.nii.gz
+
+${FSLDIR}/bin/fslmaths ${A}_brain -sub `$FSLDIR/bin/fslstats ${A}_brain -p 0` -mas ${A}_brain_mask ${A}_brain -odt float
+${FSLDIR}/bin/fslmaths ${B}_brain -sub `$FSLDIR/bin/fslstats ${B}_brain -p 0` -mas ${B}_brain_mask ${B}_brain -odt float
+${FSLDIR}/bin/overlay 0 0 $A -a ${A}_brain 1 `${FSLDIR}/bin/fslstats ${A}_brain -P 95` ${A}_brain_skull 0.9 1.1 ${A}_grot
+${FSLDIR}/bin/slicer ${A}_grot -a ${A}_bet.png
+${FSLDIR}/bin/overlay 0 0 $B -a ${B}_brain 1 `${FSLDIR}/bin/fslstats ${B}_brain -P 95` ${B}_brain_skull 0.9 1.1 ${B}_grot
+${FSLDIR}/bin/slicer ${B}_grot -a ${B}_bet.png
+${FSLDIR}/bin/imrm ${A}_grot ${B}_grot
+echo "<hr><p><b>SynthStrip brain extraction results</b><p>${Ao}<br><IMG BORDER=0 SRC=\"${A}_bet.png\"><p>${Bo}<br><IMG BORDER=0 SRC=\"${B}_bet.png\">" >> report.html
+
+echo ""                                                                        >> report.siena
+echo "----------  register brains and skulls  -------------------------------" >> report.siena
+echo "(do not worry about histogram warnings)"                                 >> report.siena
+${FSLDIR}/bin/siena_flirt $A $B >> report.siena 2>&1
+echo "<hr><p><b>FLIRT A-to-B registration results</b><p><IMG BORDER=0 SRC=\"${A}_and_${B}.gif\">" >> report.html
+
+echo ""                                                                        >> report.siena
+echo "----------  produce valid masks  --------------------------------------" >> report.siena
+XDIM=`${FSLDIR}/bin/fslval $A dim1` ; XDIM=`echo "$XDIM 2 - p" | dc`
+YDIM=`${FSLDIR}/bin/fslval $A dim2` ; YDIM=`echo "$YDIM 2 - p" | dc`
+ZDIM=`${FSLDIR}/bin/fslval $A dim3` ; ZDIM=`echo "$ZDIM 2 - p" | dc`
+${FSLDIR}/bin/fslmaths ${A}_brain_mask -mul 0 -add 1 -roi 1 $XDIM 1 $YDIM 1 $ZDIM 0 1 ${A}_valid_mask
+XDIM=`${FSLDIR}/bin/fslval $B dim1` ; XDIM=`echo "$XDIM 2 - p" | dc`
+YDIM=`${FSLDIR}/bin/fslval $B dim2` ; YDIM=`echo "$YDIM 2 - p" | dc`
+ZDIM=`${FSLDIR}/bin/fslval $B dim3` ; ZDIM=`echo "$ZDIM 2 - p" | dc`
+${FSLDIR}/bin/fslmaths ${B}_brain_mask -mul 0 -add 1 -roi 1 $XDIM 1 $YDIM 1 $ZDIM 0 1 ${B}_valid_mask
+${FSLDIR}/bin/flirt -in ${B}_valid_mask -ref $A -out ${B}_valid_mask_to_${A} -applyxfm -init ${B}_to_${A}.mat -paddingsize 0
+${FSLDIR}/bin/flirt -in ${A}_valid_mask -ref $B -out ${A}_valid_mask_to_${B} -applyxfm -init ${A}_to_${B}.mat -paddingsize 0
+${FSLDIR}/bin/fslmaths ${A}_valid_mask -mul ${B}_valid_mask_to_${A} ${A}_valid_mask_with_$B
+${FSLDIR}/bin/fslmaths ${B}_valid_mask -mul ${A}_valid_mask_to_${B} ${B}_valid_mask_with_$A
+
+if [ $dostd = 1 ] ; then
+    echo ""                                                                        >> report.siena
+    echo "----------  standard space masking  ----------------------------------" >> report.siena
+    ${FSLDIR}/bin/flirt -ref ${FSLDIR}/data/standard/MNI152_T1_2mm_brain -in ${A}_brain -o ${A}_to_std -omat ${A}_to_std.mat >> report.siena
+    ${FSLDIR}/bin/flirt -ref ${FSLDIR}/data/standard/MNI152_T1_2mm_brain -in ${B}_brain -o ${B}_to_std -omat ${B}_to_std.mat >> report.siena
+    ${FSLDIR}/bin/convert_xfm -inverse -omat ${A}_to_std_inv.mat ${A}_to_std.mat
+    ${FSLDIR}/bin/convert_xfm -inverse -omat ${B}_to_std_inv.mat ${B}_to_std.mat
+    ${FSLDIR}/bin/slicer ${A}_to_std ${FSLDIR}/data/standard/MNI152_T1_2mm_brain -a ${A}_to_std.png
+    ${FSLDIR}/bin/slicer ${B}_to_std ${FSLDIR}/data/standard/MNI152_T1_2mm_brain -a ${B}_to_std.png
+    echo "<hr><p><b>FLIRT standard space registration results</b><p>${Ao}<br><IMG BORDER=0 SRC=\"${A}_to_std.png\"><p>${Bo}<br><IMG BORDER=0 SRC=\"${B}_to_std.png\">" >> report.html
+
+    ${FSLDIR}/bin/convert_xfm -concat ${B}_to_std_inv.mat -omat ${A}_to_${B}_tmp.mat ${A}_to_std.mat
+    RMSDIFF=`${FSLDIR}/bin/rmsdiff ${A}_to_${B}.mat ${A}_to_${B}_tmp.mat $A | sed 's/\..*$/ /g'`
+    echo "rmsdiff for standard space transform is $RMSDIFF mm" >> report.siena
+    if [ $RMSDIFF -ge 10 ] ; then
+	echo "Warning! Probably failed consistency check for standard-space registrations!"
+	echo "Warning! Probably failed consistency check for standard-space registrations!" >> report.siena
+    fi
+
+    if [ $stdmask = 1 ] ; then
+	${FSLDIR}/bin/flirt -in ${FSLDIR}/data/standard/MNI152_T1_2mm_brain_mask_dil -ref $A -out ${A}_stdmask -applyxfm -init ${A}_to_std_inv.mat
+	${FSLDIR}/bin/flirt -in ${FSLDIR}/data/standard/MNI152_T1_2mm_brain_mask_dil -ref $B -out ${B}_stdmask -applyxfm -init ${B}_to_std_inv.mat
+	${FSLDIR}/bin/fslmaths ${A}_stdmask -thr 0.5 -bin ${A}_stdmask
+	${FSLDIR}/bin/fslmaths ${B}_stdmask -thr 0.5 -bin ${B}_stdmask
+	${FSLDIR}/bin/fslmaths ${A}_brain_mask -mas ${A}_stdmask ${A}_brain_mask
+	${FSLDIR}/bin/fslmaths ${B}_brain_mask -mas ${B}_stdmask ${B}_brain_mask
+    fi
+
+    if [ "$stdroi" != "" ] ; then
+	${FSLDIR}/bin/fslmaths ${FSLDIR}/data/standard/MNI152_T1_2mm_brain_mask -mul 0 -add 1 $stdroi ${A}_and_${B}_stdmask
+	${FSLDIR}/bin/flirt -in ${A}_and_${B}_stdmask -ref $A -out ${A}_stdmask -applyxfm -init ${A}_to_std_inv.mat
+	${FSLDIR}/bin/flirt -in ${A}_and_${B}_stdmask -ref $B -out ${B}_stdmask -applyxfm -init ${B}_to_std_inv.mat
+	${FSLDIR}/bin/fslmaths ${A}_stdmask -thr 0.5 -bin ${A}_stdmask
+	${FSLDIR}/bin/fslmaths ${B}_stdmask -thr 0.5 -bin ${B}_stdmask
+	${FSLDIR}/bin/fslmaths ${A}_valid_mask_with_$B -mul ${A}_stdmask ${A}_valid_mask_with_$B
+	${FSLDIR}/bin/fslmaths ${B}_valid_mask_with_$A -mul ${B}_stdmask ${B}_valid_mask_with_$A
+    fi
+fi
+${FSLDIR}/bin/overlay 0 0 -c $A -a ${A}_valid_mask_with_$B 0.9 3 ${A}_brain_mask 0.9 1.1 ${A}_valid_mask_with_${B}_grot
+${FSLDIR}/bin/slicer ${A}_valid_mask_with_${B}_grot -a ${A}_valid_mask_with_${B}.png
+${FSLDIR}/bin/overlay 0 0 -c $B -a ${B}_valid_mask_with_$A 0.9 3 ${B}_brain_mask 0.9 1.1 ${B}_valid_mask_with_${A}_grot
+${FSLDIR}/bin/slicer ${B}_valid_mask_with_${A}_grot -a ${B}_valid_mask_with_${A}.png
+${FSLDIR}/bin/imrm ${A}_valid_mask_with_${B}_grot ${B}_valid_mask_with_${A}_grot
+echo "<hr><p><b>Field-of-view and standard space masking</b><br>Red shows the common field-of-view of the two timepoint images and the standard-space-based field-of-view masking (if this was run). Blue shows the brain masks, including standard-space-based brain masking (if this was run). Green shows the intersection of the two.<p>${Ao}<br><IMG BORDER=0 SRC=\"${A}_valid_mask_with_${B}.png\"><p>${Bo}<br><IMG BORDER=0 SRC=\"${B}_valid_mask_with_${A}.png\">" >> report.html
+
+echo ""                                                                        >> report.siena
+echo "----------  change analysis  ------------------------------------------" >> report.siena
+corr1=`"${FOLDER}/code/pipe_scripts/siena_cal_sienadiff" $A $B 1.002 "$FOLDER" $gpu $sdo $sdopts`
+corr2=`"${FOLDER}/code/pipe_scripts/siena_cal_sienadiff" $B $A 1.002 "$FOLDER" $gpu $sdo $sdopts`
+corr=`echo "10 k $corr1 $corr2 + 2.0 / p" | dc`
+echo "corr1=$corr1 corr2=$corr2 corr=$corr" >> report.siena
+
+echo "" >> report.siena
+"${SIENA_DIFF_BIN}" ${B} ${A} -c $corr $gpu $sdo $sdopts >> report.siena
+pbvc_backward=`grep PBVC report.siena | tail -n 1 | awk '{print $2}' | sed 's/-/_/g'`
+${FSLDIR}/bin/overlay 1 0 -c ${B}_halfwayto_${A} -a ${B}_halfwayto_${A}_brain_seg 1.1 3 ${B}_halfwayto_${A}_brain_seg_grot
+${FSLDIR}/bin/slicer ${B}_halfwayto_${A}_brain_seg_grot -a ${B}_halfwayto_${A}_brain_seg.png
+${FSLDIR}/bin/imrm ${B}_halfwayto_${A}_brain_seg_grot
+
+echo "" >> report.siena
+"${SIENA_DIFF_BIN}" ${A} ${B} -c $corr $gpu $sdo $sdopts >> report.siena
+${FSLDIR}/bin/overlay 1 0 -c ${A}_halfwayto_${B} -a ${A}_halfwayto_${B}_brain_seg 1.1 3 ${A}_halfwayto_${B}_brain_seg_grot
+${FSLDIR}/bin/slicer ${A}_halfwayto_${B}_brain_seg_grot -a ${A}_halfwayto_${B}_brain_seg.png
+${FSLDIR}/bin/imrm ${A}_halfwayto_${B}_brain_seg_grot
+pbvc_forward=`grep PBVC report.siena | tail -n 1 | awk '{print $2}' | sed 's/-/_/g'`
+echo "<hr><p><b>SuperSynth tissue segmentation (Post-Paper Extension)</b><br>These images show the tissue segmentation produced by FreeSurfer SuperSynth (4-class posterior resampling onto the halfway voxel grid).<p>${Ao}<br><IMG BORDER=0 SRC=\"${A}_halfwayto_${B}_brain_seg.png\"><p>${Bo}<br><IMG BORDER=0 SRC=\"${B}_halfwayto_${A}_brain_seg.png\">" >> report.html
+
+echo "" >> report.siena
+pbvc_average=`echo "10 k $pbvc_forward $pbvc_backward - 2.0 / p" | dc`
+echo "finalPBVC $pbvc_average %" >> report.siena
+
+${FSLDIR}/bin/fslmaths ${A}_to_${B}_flow -mul -1 ${A}_to_${B}_flowneg
+${FSLDIR}/bin/overlay 0 0 ${A}_halfwayto_${B} -a ${A}_to_${B}_flow 0.01 1 ${A}_to_${B}_flowneg 0.01 1 ${A}_halfwayto_${B}_render
+${FSLDIR}/bin/slicer ${A}_halfwayto_${B}_render -s 1 -x 0.4 gr${A}_halfwayto_${B}a.png -x 0.5 gr${A}_halfwayto_${B}b.png -x 0.6 gr${A}_halfwayto_${B}c.png -y 0.4 gr${A}_halfwayto_${B}d.png -y 0.5 gr${A}_halfwayto_${B}e.png -y 0.6 gr${A}_halfwayto_${B}f.png -z 0.4 gr${A}_halfwayto_${B}g.png -z 0.5 gr${A}_halfwayto_${B}h.png -z 0.6 gr${A}_halfwayto_${B}i.png
+${FSLDIR}/bin/pngappend gr${A}_halfwayto_${B}a.png + gr${A}_halfwayto_${B}b.png + gr${A}_halfwayto_${B}c.png + gr${A}_halfwayto_${B}d.png + gr${A}_halfwayto_${B}e.png + gr${A}_halfwayto_${B}f.png + gr${A}_halfwayto_${B}g.png + gr${A}_halfwayto_${B}h.png + gr${A}_halfwayto_${B}i.png ${A}_halfwayto_${B}_render.png
+/bin/rm gr${A}_halfwayto_${B}?.???
+/bin/cp ${FSLDIR}/etc/luts/ramp.gif .ramp.gif
+/bin/cp ${FSLDIR}/etc/luts/ramp2.gif .ramp2.gif
+echo "<hr><p><b>Final brain edge movement image</b><p>atrophy <IMG SRC=\".ramp2.gif\"> 0 <IMG SRC=\".ramp.gif\"> \"growth\"<p><IMG BORDER=0 SRC=\"${A}_halfwayto_${B}_render.png\"><p><b>Estimated PBVC: $pbvc_average</b>" >> report.html
+
+if [ $do_viena = yes ] ; then
+    export Ao
+    export Bo
+    ${FSLDIR}/bin/viena_quant ${A} ${B} ${Vmask}
+fi
+
+if [ $debug = 0 ] ; then
+    $FSLDIR/bin/imrm \
+	${A}_brain ${A}_brain_mask ${A}_brain_skull \
+	${B}_brain ${B}_brain_mask ${B}_brain_skull \
+	${A}_halfwayto_${B} ${A}_halfwayto_${B}_mask \
+	${B}_halfwayto_${A} ${B}_halfwayto_${A}_mask \
+	${A}_halfwayto_${B}_stdmask \
+	${B}_halfwayto_${A}_stdmask \
+	${A}_halfwayto_${B}_brain \
+	${A}_to_std ${B}_to_std \
+	${A}_halfwayto_${B}_brain_seg \
+	${A}_to_${B}_flowneg \
+	${B}_halfwayto_${A}_brain \
+	${B}_halfwayto_${A}_brain_seg \
+	${B}_to_${A}_flowneg \
+	${A}_stdmask ${B}_stdmask \
+	${A}_and_${B}_stdmask \
+	${A}_valid_mask ${B}_valid_mask ${A}_valid_mask_to_${B} ${B}_valid_mask_to_${A} \
+	${A}_valid_mask_with_$B ${B}_valid_mask_with_$A ${A}_halfwayto_${B}_valid_mask ${B}_halfwayto_${A}_valid_mask
+    /bin/rm -f ${A}_to_${B}_tmp.mat ${A}_halfwayto_${B}_brain.vol ${B}_halfwayto_${A}_brain.vol ${B}_to_${A}.mat_avscale
+fi
+
+if [ $do_viena = yes ] && [ $debug = 0 ] ; then
+   $FSLDIR/bin/imrm \
+    ${A}_halfwayto_sc${A}_brain \
+    ${A}_to_sc${A}_flow ${A}_to_sc${A}_flow_ventricles \
+    ${A}_to_sc${A}_edgepoints ${A}_to_sc${A}_edgepoints_ventricles \
+    ${A}_halfwayto_sc${A}_brain_ventricle_region_bin \
+    ${B}_halfwayto_sc${B}_brain \
+    ${B}_to_sc${B}_flow ${B}_to_sc${B}_flow_ventricles \
+    ${B}_to_sc${B}_edgepoints ${B}_to_sc${B}_edgepoints_ventricles \
+    ${B}_halfwayto_sc${B}_brain_ventricle_region_bin \
+    ${A}_to_${B}_edgepoints ${A}_to_${B}_edgepoints_ventricles \
+    ${B}_to_${A}_edgepoints ${B}_to_${A}_edgepoints_ventricles \
+    ${A}_halfwayto_${B}_ventricle_region_bin \
+    ${B}_halfwayto_${A}_ventricle_region_bin
+fi
+
+echo ""
+echo "Finished. The SIENA report can be viewed by pointing your web browser at:"
+echo file:`pwd`/report.html
+echo "Estimated percentage brain volume change (PBVC) = "
+echo "$pbvc_average"
+echo ""
+
+cat >> report.html <<EOF
+
+<hr><p><b>SIENA-SS-SuperSynth Methods (Post-Paper Extension)</b>
+
+<p>Two-timepoint percentage brain volume change was estimated with
+SIENA-SS-SuperSynth, a post-paper extension of Enhanced-SIENA combining
+SynthStrip brain extraction, automated skull-boundary reconstruction, FLIRT
+halfway-space registration, FreeSurfer SuperSynth tissue segmentation
+(4-class softmax posterior aggregation with trilinear resampling onto the
+halfway voxel grid), and SIENA boundary-shift estimation.
+EOF

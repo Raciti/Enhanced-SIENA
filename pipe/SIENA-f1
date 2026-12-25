@@ -1,0 +1,10 @@
+#!/bin/sh
+# SIENA-f1: FSL SIENA with Popescu et al. (2012) BET2 parameterization (-B -f 0.1).
+SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+if [ $# -lt 2 ] ; then
+    exec "${SCRIPT_DIR}/SIENA_VANILLA" "$@"
+fi
+IN1=$1
+IN2=$2
+shift 2
+exec "${SCRIPT_DIR}/SIENA_VANILLA" "$IN1" "$IN2" -B "-B -f 0.1" "$@"

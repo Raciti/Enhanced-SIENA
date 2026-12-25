@@ -1,0 +1,17 @@
+# Downloaded model caches (fetched by containers/prepare.py)
+.cache/
+
+# Local data and run outputs
+data/
+results/
+*_to_*_siena/
+
+# Locally compiled C++ binary (built via code/pipe_scripts/build_siena_diff.sh or Docker)
+code/pipe_scripts/siena_diff
+
+# Python / OS artifacts
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.DS_Store

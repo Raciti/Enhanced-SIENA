@@ -70,7 +70,7 @@
 export LC_ALL=C
 
 Usage() {
-    echo "Usage: siena_cal <input1_fileroot> <input2_fileroot> <scale> <folder_sienadiff> <gpu> [siena_diff options]"
+    echo "Usage: siena_cal_sienadiff <input1_fileroot> <input2_fileroot> <scale> <enhanced_siena_root> [siena_diff options]"
     exit 1
 }
 
@@ -79,7 +79,7 @@ if [ _$FSLDIR = _ ] ; then
     export FSLDIR
 fi
 
-[ "$5" = "" ] && Usage
+[ "$4" = "" ] && Usage
 [ `${FSLDIR}/bin/imtest $1` = 0 ] && Usage
 input=`${FSLDIR}/bin/remove_ext $1`
 inputB=`${FSLDIR}/bin/remove_ext $2`
@@ -88,9 +88,7 @@ m=$3
 M=`echo "5 k 1.0 $m / p" | dc`
 
 FOLDER=$4
-
-gpu=$5
-shift 5
+shift 4
 
 o1=`${FSLDIR}/bin/fslval ${input} dim1`
 o2=`${FSLDIR}/bin/fslval ${input} dim2`
@@ -122,7 +120,8 @@ $FSLDIR/bin/imcp $input sc$input
 $FSLDIR/bin/imcp ${input}_brain_mask sc${input}_brain_mask
 $FSLDIR/bin/imcp ${input}_valid_mask_with_$inputB ${input}_valid_mask_with_sc$input
 
-$FOLDER/code/pipe_scripts/siena_diff ${input} sc${input} $gpu $@ > ${input}_to_sc${input}.siena
+SIENA_DIFF_BIN="${ENHANCED_SIENA_DIFF_BIN:-${FOLDER}/code/pipe_scripts/siena_diff}"
+"${SIENA_DIFF_BIN}" "${input}" "sc${input}" "$@" > "${input}_to_sc${input}.siena"
 
 vm=`echo "10 k $m 6 ^ 1.0 - 100.0 * p" | dc`
 cal=`grep PBVC ${input}_to_sc${input}.siena | awk '{print $2}' | sed "s/-//g"`

@@ -85,7 +85,7 @@ Usage: siena <input1> <input2> [options]
   -S "sienadiffopts"    : options to pass to siena_diff timepoint differencing (inside double-quotes), e.g. -S "-s -i 20"
   -V                    : run ventricle analysis (VIENA)
   -v <mask image>       : optional user-supplied ventricle mask (default is ${FSLDIR}/data/standard/MNI152_T1_2mm_VentricleMask)
-  -gpu                  : use GPU for skullstripping and segmentation (requires CUDA-compatible GPU, mri_synthstrip and mri_synthseg compiled with CUDA support)
+  -gpu                  : use GPU for SynthStrip skull stripping (requires CUDA-compatible GPU)
 
 EOF
     exit 1
@@ -184,12 +184,10 @@ fi
 ${FSLDIR}/bin/imcp $Ao ${outdir}/A
 ${FSLDIR}/bin/imcp $Bo ${outdir}/B
 
-my_function() {
-    FOLDER=$(pwd)
-    FOLDER=$(dirname "${FOLDER}")
-    export FOLDER  # Make 'folder' available outside the function
-}
-my_function
+SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+FOLDER="${ENHANCED_SIENA_ROOT:-$(dirname "${SCRIPT_DIR}")}"
+PYTHON_BIN="${ENHANCED_SIENA_PYTHON:-python3}"
+export FOLDER ENHANCED_SIENA_ROOT="${FOLDER}" ENHANCED_SIENA_PYTHON="${PYTHON_BIN}"
 
 cd $outdir
 A=A
@@ -210,11 +208,11 @@ echo "----------  extract brain  --------------------------------------------" >
 ${FREESURFER_HOME}/bin/mri_synthstrip -i A.nii.gz -o A_brain.nii.gz -m A_brain_mask.nii.gz $gpu >> report.siena
 ${FREESURFER_HOME}/bin/mri_synthstrip -i B.nii.gz -o B_brain.nii.gz -m B_brain_mask.nii.gz $gpu >> report.siena
 
-python ${FOLDER}/code/pipe_scripts/findskull.py --input_mri ${A}.nii.gz --input_mask ${A}_brain_mask.nii.gz --output_path ./
-python ${FOLDER}/code/pipe_scripts/findskull.py --input_mri ${B}.nii.gz --input_mask ${B}_brain_mask.nii.gz --output_path ./
+"${PYTHON_BIN}" "${FOLDER}/code/pipe_scripts/findskull.py" --input_mri ${A}.nii.gz --input_mask ${A}_brain_mask.nii.gz --output_path ./
+"${PYTHON_BIN}" "${FOLDER}/code/pipe_scripts/findskull.py" --input_mri ${B}.nii.gz --input_mask ${B}_brain_mask.nii.gz --output_path ./
 
-fslmaths A_brain_skull.nii.gz -bin -mul 100 A_brain_skull.nii.gz  
-fslmaths B_brain_skull.nii.gz -bin -mul 100 B_brain_skull.nii.gz 
+${FSLDIR}/bin/fslmaths A_brain_skull.nii.gz -bin -mul 100 A_brain_skull.nii.gz
+${FSLDIR}/bin/fslmaths B_brain_skull.nii.gz -bin -mul 100 B_brain_skull.nii.gz
 
 ${FSLDIR}/bin/fslmaths ${A}_brain -sub `$FSLDIR/bin/fslstats ${A}_brain -p 0` -mas ${A}_brain_mask ${A}_brain -odt float
 ${FSLDIR}/bin/fslmaths ${B}_brain -sub `$FSLDIR/bin/fslstats ${B}_brain -p 0` -mas ${B}_brain_mask ${B}_brain -odt float
@@ -223,7 +221,7 @@ ${FSLDIR}/bin/slicer ${A}_grot -a ${A}_bet.png
 ${FSLDIR}/bin/overlay 0 0 $B -a ${B}_brain 1 `${FSLDIR}/bin/fslstats ${B}_brain -P 95` ${B}_brain_skull 0.9 1.1 ${B}_grot
 ${FSLDIR}/bin/slicer ${B}_grot -a ${B}_bet.png
 ${FSLDIR}/bin/imrm ${A}_grot ${B}_grot
-echo "<hr><p><b>BET brain extraction results</b><p>${Ao}<br><IMG BORDER=0 SRC=\"${A}_bet.png\"><p>${Bo}<br><IMG BORDER=0 SRC=\"${B}_bet.png\">" >> report.html
+echo "<hr><p><b>SynthStrip brain extraction results</b><p>${Ao}<br><IMG BORDER=0 SRC=\"${A}_bet.png\"><p>${Bo}<br><IMG BORDER=0 SRC=\"${B}_bet.png\">" >> report.html
 
 echo ""                                                                        >> report.siena
 echo "----------  register brains and skulls  -------------------------------" >> report.siena

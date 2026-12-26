@@ -3,7 +3,7 @@
 #   siena - Structural Image Evaluation, including Normalisation, of Atrophy
 #   Enhanced-SIENA Post-Paper Extension: SIENA-SuperSynth (BET2 + SuperSynth)
 #
-#   NOTE: This pipeline variant was added AFTER the IEEE JBHI paper
+#   NOTE: This pipeline variant was added AFTER the original paper
 #   ("Revisiting SIENA: A Component-Wise Evaluation of Longitudinal Brain
 #   Atrophy Estimation") by replacing TensorFlow SynthSeg v2 with FreeSurfer's
 #   PyTorch SuperSynth (Iglesias et al., August 2025 checkpoint).

@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # Enhanced-SIENA Post-Paper Extension: SIENA-SuperSynth (BET2 + SuperSynth)
 #
-# NOTE: Post-paper update developed after the IEEE JBHI manuscript, replacing
+# NOTE: Post-paper update developed after the original paper, replacing
 # TensorFlow SynthSeg v2 with FreeSurfer's PyTorch SuperSynth (August 2025).
 # Requires running `python3 containers/prepare.py --target siena-supersynth` prior to build.
 #

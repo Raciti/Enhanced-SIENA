@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # Enhanced-SIENA Post-Paper Extension: SIENA-SS-SuperSynth (SynthStrip + SuperSynth)
 #
-# NOTE: Post-paper update developed after the IEEE JBHI manuscript, combining
+# NOTE: Post-paper update developed after the original paper, combining
 # SynthStrip brain extraction with FreeSurfer's PyTorch SuperSynth (August 2025).
 # Requires running `python3 containers/prepare.py --target siena-ss-supersynth` prior to build.
 #

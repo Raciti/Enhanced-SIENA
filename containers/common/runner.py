@@ -2,7 +2,7 @@
 """Unified containerized runner for all Enhanced-SIENA pipeline variants.
 
 Supports:
-  Paper configurations (IEEE JBHI):
+  Paper configurations:
     - siena-vanilla      (BET2 + FAST)
     - siena-f1           (BET2 -B -f 0.1 + FAST)
     - siena-f3           (BET2 -B -f 0.3 + FAST)

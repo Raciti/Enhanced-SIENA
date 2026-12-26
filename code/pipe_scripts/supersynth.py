@@ -6,7 +6,7 @@ in-vivo mode with test-time left-right flipping) while preserving the exact
 Enhanced-SIENA tissue-map contract:
     <stem>_{pve_0,pve_1,pve_2,pveseg,seg}.nii.gz on the exact input halfway grid.
 
-NOTE: This module was developed after the IEEE JBHI paper ("Revisiting SIENA: A
+NOTE: This module was developed after the original paper ("Revisiting SIENA: A
 Component-Wise Evaluation of Longitudinal Brain Atrophy Estimation") as a faster,
 PyTorch-native successor to SynthSeg v2.
 

@@ -6,7 +6,7 @@ Every variant of **Enhanced-SIENA** ships with its own self-contained, reproduci
 
 ## Available Container Images
 
-### Paper Configurations (IEEE JBHI)
+### Paper Configurations
 
 | Variant | Brain Extraction | Tissue Segmentation | Dockerfile | Targets | Model Assets Needed |
 | --- | --- | --- | --- | --- | --- |
@@ -19,7 +19,7 @@ Every variant of **Enhanced-SIENA** ships with its own self-contained, reproduci
 
 ### Post-Paper Extensions (PyTorch SuperSynth)
 
-> **Note:** The two SuperSynth variants below were developed **after** the original IEEE JBHI manuscript to replace the TensorFlow-based SynthSeg v2 segmentation stage with FreeSurfer's PyTorch **SuperSynth** (August 2025 checkpoint). They are not part of the original paper's ADNI/PPMI evaluation tables.
+> **Note:** The two SuperSynth variants below were developed **after** the original paper to replace the TensorFlow-based SynthSeg v2 segmentation stage with FreeSurfer's PyTorch **SuperSynth** (August 2025 checkpoint). They are not part of the original paper's ADNI/PPMI evaluation tables.
 
 | Variant | Brain Extraction | Tissue Segmentation | Dockerfile | Targets | Model Assets Needed |
 | --- | --- | --- | --- | --- | --- |

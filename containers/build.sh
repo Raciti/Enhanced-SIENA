@@ -27,7 +27,7 @@ Options:
   -h, --help    Show this help message
 
 Variants (default: all):
-  Paper configurations (IEEE JBHI):
+  Paper configurations:
     siena-vanilla, siena-f1, siena-f3, siena-ss, siena-seg, siena-ss-seg
   Post-paper extensions (PyTorch SuperSynth):
     siena-supersynth, siena-ss-supersynth

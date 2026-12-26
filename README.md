@@ -13,7 +13,7 @@
   <img src="assets/enhanced_siena_overview.png" alt="Enhanced-SIENA Pipeline Architecture Overview" width="100%">
 </p>
 
-Official implementation and reproducible Docker containers for **"Revisiting SIENA: A Component-Wise Evaluation of Longitudinal Brain Atrophy Estimation"** (*Riccardo Raciti, Lemuel Puglisi, Francesco Guarnera, Daniele Ravì, Sebastiano Battiato* — IEEE Journal of Biomedical and Health Informatics), together with a **post-paper PyTorch SuperSynth extension**.
+Official implementation and reproducible Docker containers for **"Revisiting SIENA: A Component-Wise Evaluation of Longitudinal Brain Atrophy Estimation"** (*Riccardo Raciti, Lemuel Puglisi, Francesco Guarnera, Daniele Ravì, Sebastiano Battiato*), together with a **post-paper PyTorch SuperSynth extension**.
 
 ---
 
@@ -21,7 +21,7 @@ Official implementation and reproducible Docker containers for **"Revisiting SIE
 
 **SIENA** (*Structural Image Evaluation, using Normalisation, of Atrophy*, part of FSL) estimates whole-brain longitudinal atrophy as Percentage Brain Volume Change (**PBVC**) between paired structural T1-weighted MRI scans. Its front-end relies on classical intensity-based algorithms—**BET2** for skull stripping and **FAST** for tissue segmentation—whose errors can propagate through halfway-space registration and boundary-shift estimation.
 
-In our IEEE JBHI paper, we perform a controlled $2 \times 2$ component-wise substitution study across **1,006 ADNI** and **633 PPMI** participants, replacing **BET2** with **SynthStrip** (coupled with automated skull-surface reconstruction via `findskull.py`) and **FAST** with **SynthSeg v2** (`--robust`), separately and jointly, while keeping SIENA's registration (`FLIRT`) and boundary-shift formulation intact.
+In the accompanying paper, we perform a controlled $2 \times 2$ component-wise substitution study across **1,006 ADNI** and **633 PPMI** participants, replacing **BET2** with **SynthStrip** (coupled with automated skull-surface reconstruction via `findskull.py`) and **FAST** with **SynthSeg v2** (`--robust`), separately and jointly, while keeping SIENA's registration (`FLIRT`) and boundary-shift formulation intact.
 
 > [!NOTE]
 > **Repository Versioning & Post-Paper Update**
@@ -31,7 +31,7 @@ In our IEEE JBHI paper, we perform a controlled $2 \times 2$ component-wise subs
 
 ## Pipeline Variants
 
-### 1. Paper Configurations (IEEE JBHI)
+### 1. Paper Configurations
 
 | Variant | Brain Extraction | Tissue Segmentation | Script | Docker Image | Highlight |
 | --- | --- | --- | --- | --- | --- |
@@ -45,8 +45,8 @@ In our IEEE JBHI paper, we perform a controlled $2 \times 2$ component-wise subs
 ### 2. Post-Paper Update: SuperSynth Extension
 
 > [!IMPORTANT]
-> **Developed After the IEEE JBHI Paper**
-> `SIENA-SuperSynth` and `SIENA-SS-SuperSynth` are **post-paper extensions** introduced after the publication/submission of the IEEE JBHI study. They are **not** included in the original paper's ADNI/PPMI evaluation tables; they are provided here as a modern PyTorch upgrade to the SynthSeg v2 segmentation stage.
+> **Developed After the Original Paper**
+> `SIENA-SuperSynth` and `SIENA-SS-SuperSynth` are **post-paper extensions** introduced after the original component-wise evaluation study. They are **not** included in the original paper's ADNI/PPMI evaluation tables; they are provided here as a modern PyTorch upgrade to the SynthSeg v2 segmentation stage.
 
 | Variant | Brain Extraction | Tissue Segmentation | Script | Docker Image | Key Upgrade |
 | --- | --- | --- | --- | --- | --- |
@@ -61,7 +61,7 @@ In our IEEE JBHI paper, we perform a controlled $2 \times 2$ component-wise subs
 
 ---
 
-## Key Findings from the IEEE JBHI Paper
+## Key Findings from the Paper
 
 Summary across **ADNI** ($N = 1006$) and **PPMI** ($N = 633$) longitudinal cohorts (Tables III, VI, and Fig. 3 of the manuscript):
 
@@ -209,14 +209,14 @@ Enhanced-SIENA/
 
 ## Citation
 
-If you use this codebase or containers in your research, please cite our IEEE JBHI paper:
+If you use this codebase or containers in your research, please cite our work:
 
 ```bibtex
-@article{raciti2026revisiting,
-  author  = {Raciti, Riccardo and Puglisi, Lemuel and Guarnera, Francesco and Rav{\`i}, Daniele and Battiato, Sebastiano},
-  title   = {Revisiting {SIENA}: A Component-Wise Evaluation of Longitudinal Brain Atrophy Estimation},
-  journal = {IEEE Journal of Biomedical and Health Informatics},
-  year    = {2026}
+@misc{raciti2026revisiting,
+  author       = {Raciti, Riccardo and Puglisi, Lemuel and Guarnera, Francesco and Rav{\`i}, Daniele and Battiato, Sebastiano},
+  title        = {Revisiting {SIENA}: A Component-Wise Evaluation of Longitudinal Brain Atrophy Estimation},
+  year         = {2026},
+  howpublished = {\url{https://github.com/Raciti/Enhanced-SIENA}}
 }
 ```
 

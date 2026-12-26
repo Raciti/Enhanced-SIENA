@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # Enhanced-SIENA: SIENA-SS (SynthStrip + FAST)
-# Paper's recommended configuration for clinical studies (IEEE JBHI).
+# Paper's recommended configuration for clinical studies.
 #
 # Build targets:
 #   --target cpu   (default, lightweight CPU-only image)

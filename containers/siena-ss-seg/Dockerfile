@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # Enhanced-SIENA: SIENA-SS-SEG (SynthStrip + SynthSeg v2 --robust)
-# Paper's lowest scan-order residual configuration (IEEE JBHI).
+# Paper's lowest scan-order residual configuration.
 # Requires running `python3 containers/prepare.py --target siena-ss-seg` prior to build.
 #
 # Build targets:

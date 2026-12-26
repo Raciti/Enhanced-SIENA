@@ -25,7 +25,7 @@ In our IEEE JBHI paper, we perform a controlled $2 \times 2$ component-wise subs
 
 > [!NOTE]
 > **Repository Versioning & Post-Paper Update**
-> This branch introduces reproducible **Docker containers (CPU & CUDA GPU)** for every pipeline variant, fixes path-handling and naming issues (`SEINA-SS-SEG` → `SIENA-SS-SEG`), and adds two **post-paper SuperSynth variants** (`SIENA-SuperSynth` and `SIENA-SS-SuperSynth`) developed **after** the IEEE JBHI paper. The original initial code snapshot from the paper remains preserved on the `main` branch (`0aa6aa4`).
+> This release introduces reproducible **Docker containers (CPU & CUDA GPU)** for every pipeline variant, fixes path-handling and naming issues (`SEINA-SS-SEG` → `SIENA-SS-SEG`), and adds two **post-paper SuperSynth variants** (`SIENA-SuperSynth` and `SIENA-SS-SuperSynth`) developed **after** the original paper. The original initial code snapshot from the paper remains preserved at tag [`v1.0-paper`](https://github.com/Raciti/Enhanced-SIENA/tree/v1.0-paper) (`0aa6aa4`).
 
 ---
 

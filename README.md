@@ -5,9 +5,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Raciti/Enhanced-SIENA"><img src="https://img.shields.io/badge/Venue-IEEE%20JBHI-00629B?style=flat-square" alt="IEEE JBHI"></a>
   <a href="containers/README.md"><img src="https://img.shields.io/badge/Docker-CPU%20%26%20CUDA%20GPU-2496ED?style=flat-square&logo=docker&logoColor=white" alt="Docker"></a>
-  <a href="#post-paper-update-supersynth-extension"><img src="https://img.shields.io/badge/Extension-SuperSynth%20(PyTorch)-7C3AED?style=flat-square" alt="SuperSynth Extension"></a>
+  <a href="#2-post-paper-update-supersynth-extension"><img src="https://img.shields.io/badge/Extension-SuperSynth%20(PyTorch)-7C3AED?style=flat-square" alt="SuperSynth Extension"></a>
 </p>
 
 <p align="center">
